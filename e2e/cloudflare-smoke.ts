@@ -4,8 +4,8 @@
  * Bun database directly can't drive a Worker, so this one reads D1 through
  * `wrangler d1 execute` instead. Covers: sign-up, camp creation, feature
  * toggles, a prospect merge (one atomic D1 batch of raw SQL), a camp's own
- * structure kind placed on the map, a picture through R2 and back, and the
- * complete backup.
+ * structure kind placed on the map, a picture through R2 and back, a pass PDF
+ * read and sliced in workerd (unpdf, pdf-lib), and the complete backup.
  *
  * Needs a fresh local database each run (a super admin is the first sign-up):
  *
@@ -19,6 +19,9 @@
  * doesn't match the request URL, so 127.0.0.1 vs localhost fails every POST.
  */
 import { $ } from "bun";
+import bwipjs from "bwip-js/node";
+import { PDFDocument, StandardFonts } from "pdf-lib";
+import { scanCodesInEmbeddedImages } from "../app/lib/sap-qr.server";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:17940";
 const PERSIST = process.env.E2E_PERSIST ?? ".wrangler/e2e1";
@@ -40,6 +43,11 @@ const d1 = async (sql: string) => {
     unknown
   >[];
 };
+
+// Password sign-up is off by default (passkey-first); a script needs it on.
+await d1(
+  "INSERT INTO instance_setting (id, allow_password_login) VALUES ('singleton', 1) ON CONFLICT(id) DO UPDATE SET allow_password_login = 1",
+);
 
 // 1. Sign up; the first account becomes super admin.
 const email = `cf-${Date.now()}@example.com`;
@@ -224,6 +232,74 @@ check(
   "delete an unused kind",
   del.ok && left.length === 0,
   `HTTP ${del.status}`,
+);
+
+// 4c. Setup passes: import a vendor-shaped PDF, then download one pass. Reading
+// text and QR images (unpdf) and slicing (pdf-lib) both run in workerd here,
+// which `bun test` can't show. Invented codes: a real pass never goes in a repo.
+await post("/settings", { feature: "passes", state: "on" });
+const PASS_CODES = ["1010100001", "2020200002"];
+const pdf = await PDFDocument.create();
+const font = await pdf.embedFont(StandardFonts.Helvetica);
+for (const [i, scan] of PASS_CODES.entries()) {
+  const qr = await pdf.embedPng(
+    new Uint8Array(
+      await bwipjs.toBuffer({
+        bcid: "qrcode",
+        text: scan,
+        scale: 3,
+        backgroundcolor: "FFFFFF",
+      }),
+    ),
+  );
+  const page = pdf.addPage([612, 792]);
+  const line = (t: string, y: number, size = 10) =>
+    page.drawText(t, { x: 55, y, size, font });
+  line(`Ticket ID 99000000${i}`, 700);
+  line("Confirmation Id", 685);
+  line("1ZZZZZZ000000000", 670);
+  line("Placement Setup Pass (SAP) 8/24 & Later", 655);
+  line("Black Rock City: Access 2026", 640);
+  line(`Security code: 1/Zz/aaa+bbb/ccc${i}`, 50, 8);
+  page.drawImage(qr, { x: 400, y: 600, width: 120, height: 120 });
+}
+const order = new FormData();
+order.set("intent", "importPasses");
+order.set(
+  "file",
+  new File([new Uint8Array(await pdf.save())], "order.pdf", {
+    type: "application/pdf",
+  }),
+);
+const imp = await fetch(`${BASE}/passes.data`, {
+  method: "POST",
+  headers: H,
+  body: order,
+});
+const stock = await d1(
+  "SELECT id, scan_code FROM setup_pass_stock ORDER BY scan_code",
+);
+check(
+  "import a pass PDF: text and QR codes read",
+  imp.ok && stock.map((s) => s.scan_code).join() === PASS_CODES.join(),
+  `HTTP ${imp.status} ${JSON.stringify(stock)}`,
+);
+const [me] = await d1("SELECT id FROM membership");
+const passId = String(stock[0]?.id);
+await post("/passes.data", {
+  intent: "assignStock",
+  id: passId,
+  granteeRef: `m:${me?.id}`,
+});
+await post("/passes.data", { intent: "releaseStock", id: passId });
+const passPdf = await fetch(`${BASE}/sap/pass/${passId}`, { headers: H });
+const codes = passPdf.ok
+  ? await scanCodesInEmbeddedImages(new Uint8Array(await passPdf.arrayBuffer()))
+  : [];
+check(
+  "download a pass: a PDF holding only its own code",
+  codes.join() === PASS_CODES[0],
+  `HTTP ${passPdf.status} ${codes.join()}`,
 );
 
 // 5. The complete backup: SQL dump + the R2 file.
