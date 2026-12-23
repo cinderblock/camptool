@@ -59,6 +59,15 @@ jobs:
         # plans/migration-timestamp-skip.md).
         run: bun run db:verify
 
+      - name: Cloudflare build
+        # camptool.org is deployed by Cloudflare Workers Builds, which only runs
+        # on master. This builds the same Worker on a pull request, and has
+        # wrangler check the result without uploading (no credentials needed),
+        # so a dependency that breaks the deploy is red before it merges.
+        run: bun run cf:build && bunx wrangler deploy --dry-run
+        env:
+          CAMP_THEMES: ${{ vars.CAMP_THEMES }}
+
       - uses: docker/setup-buildx-action@v4
 
       - name: Log in to GHCR

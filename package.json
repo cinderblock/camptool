@@ -89,7 +89,7 @@
     "@camptool/default-theme": "workspace:*",
     "@camptool/mathcamp-theme": "workspace:*",
     "@camptool/theme-contract": "workspace:*",
-    "@cloudflare/vite-plugin": "^2.0.0",
+    "@cloudflare/vite-plugin": "^1.72.3",
     "@cloudflare/workers-types": "^5.20261113.1",
     "@react-router/dev": "^8.0.0",
     "@types/bun": "latest",
@@ -103,6 +103,6 @@
     "postcss-simple-vars": "^7.0.1",
     "typescript": "^7.0.0",
     "vite": "^8.4.5",
-    "wrangler": "^4.162.0"
+    "wrangler": "^4.177.0"
   }
 }
