@@ -94,8 +94,8 @@ Unset token → the endpoints 404.
   working copy, build the journal from `HEAD` plus your entries, `git
   hash-object -w` it, and stage it with `git update-index --cacheinfo`.
 
-## Current state
+## Where things stand
 
-Phase 0 (scaffold) done: runnable shell, typecheck + build green. Next is
-Phase 1 — Drizzle multi-camp schema → better-auth wiring → member directory.
+The site is live. What has landed and what is open is in the plan
+(`plans/camptool.md`, "Roadmap" and "Progress log"), not here.
 Discord setup for self-hosters is documented in `docs/discord-setup.md`.
