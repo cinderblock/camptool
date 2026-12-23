@@ -89,7 +89,7 @@ check(
   `${page.url()} ${(await page.locator("[role=alert]").allInnerTexts()).join(" ")}`,
 );
 
-await page.click("button:has-text('Make a passkey')");
+await page.click("button:has-text('Set up a passkey')");
 await page
   .waitForURL((u) => !u.pathname.startsWith("/new-passkey"), {
     timeout: 20000,

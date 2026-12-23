@@ -13,8 +13,10 @@
  *   # old site
  *   DATABASE_PATH=./data/verify/move-old.db PORT=17960 \
  *     PUBLIC_BASE_URL=http://localhost:17960 BETTER_AUTH_SECRET=<s> bun run dev
+ *   # turn on allow_password_login in move-old.db first (e2e/README.md)
  *   bun e2e/camp-move.ts old
  *   # import, then the new site
+ *   bunx wrangler d1 migrations apply DB --local --persist-to .wrangler/move
  *   bun scripts/import-to-d1.ts data/move/backup.tar.gz --out data/move/import \
  *     --legacy-rp-id oldcamp.test --packs mathcamp=@camptool/mathcamp-theme \
  *     --apply local --persist-to .wrangler/move
